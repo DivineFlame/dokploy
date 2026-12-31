@@ -9,8 +9,8 @@ set -euo pipefail
 
 REGION="${REGION:-${AWS_REGION:-ap-south-1}}"   # Mumbai
 NAME="${NAME:-dokploy}"
-TYPE="${TYPE:-t3.medium}"                        # 2 vCPU, 4 GB RAM. Dokploy needs at least 2 GB.
-DISK="${DISK:-40}"                               # GB. Dokploy needs at least 30.
+TYPE="${TYPE:-m7i.xlarge}"                       # 4 vCPU, 16 GB RAM (Intel, x86). Dokploy needs at least 2 GB.
+DISK="${DISK:-80}"                               # GB. Dokploy needs at least 30; images and builds fill it up.
 SSH_CIDR="${SSH_CIDR:-}"                         # who may SSH in; default: this machine's address only
 OPEN_DASHBOARD="${OPEN_DASHBOARD:-yes}"          # open port 3000 (the dashboard) to everyone until a domain is set
 WAIT_MINUTES="${WAIT_MINUTES:-15}"
@@ -25,7 +25,13 @@ command -v curl >/dev/null || die "curl is needed."
 (( DISK >= 30 )) || die "DISK must be at least 30 GB for Dokploy."
 ACCOUNT=$(aws sts get-caller-identity --query Account --output text 2>/dev/null) \
   || die "The aws CLI is not logged in. Run 'aws configure' or use AWS CloudShell."
-say "Account $ACCOUNT, region $REGION, name '$NAME'"
+say "Account $ACCOUNT, region $REGION, name '$NAME', server $TYPE"
+OFFERED=$(aws ec2 describe-instance-type-offerings --location-type region \
+  --filters "Name=instance-type,Values=$TYPE" --query 'InstanceTypeOfferings[0].InstanceType' --output text)
+[[ "$OFFERED" == "$TYPE" ]] || die "$TYPE is not offered in $REGION. Pick another TYPE or REGION."
+ARCH=$(aws ec2 describe-instance-types --instance-types "$TYPE" \
+  --query 'InstanceTypes[0].ProcessorInfo.SupportedArchitectures' --output text)
+if [[ "$ARCH" == *x86_64* ]]; then ARCH=amd64; elif [[ "$ARCH" == *arm64* ]]; then ARCH=arm64; else die "Unknown CPU type for $TYPE: $ARCH"; fi
 
 # ---- 1. key pair -------------------------------------------------------------------------------
 if aws ec2 describe-key-pairs --key-names "$KEY" >/dev/null 2>&1; then
@@ -69,7 +75,7 @@ if [[ "$ID" == i-* ]]; then
   aws ec2 start-instances --instance-ids "$ID" >/dev/null 2>&1 || true
 else
   AMI=$(aws ssm get-parameter \
-    --name /aws/service/canonical/ubuntu/server/24.04/stable/current/amd64/hvm/ebs-gp3/ami-id \
+    --name /aws/service/canonical/ubuntu/server/24.04/stable/current/$ARCH/hvm/ebs-gp3/ami-id \
     --query Parameter.Value --output text)
   say "Launching $TYPE with Ubuntu 24.04 ($AMI), ${DISK} GB disk"
   USERDATA=$(mktemp)
@@ -78,8 +84,8 @@ else
 # Runs once, as root, on first boot. Log: /var/log/cloud-init-output.log
 set -e
 apt-get update -y
-# 2 GB swap so builds on a small server do not run out of memory
-if [ ! -f /swapfile ]; then
+# 2 GB swap on servers under 8 GB RAM, so builds do not run out of memory
+if [ ! -f /swapfile ] && [ "$(awk '/MemTotal/ {print $2}' /proc/meminfo)" -lt 8000000 ]; then
   fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile
   echo '/swapfile none swap sw 0 0' >> /etc/fstab
 fi
@@ -88,7 +94,7 @@ echo "DOKPLOY INSTALL FINISHED"
 EOF
   ID=$(aws ec2 run-instances --image-id "$AMI" --instance-type "$TYPE" \
     --key-name "$KEY" --security-group-ids "$SG" \
-    --block-device-mappings "[{\"DeviceName\":\"/dev/sda1\",\"Ebs\":{\"VolumeSize\":$DISK,\"VolumeType\":\"gp3\",\"DeleteOnTermination\":true}}]" \
+    --block-device-mappings "[{\"DeviceName\":\"/dev/sda1\",\"Ebs\":{\"VolumeSize\":$DISK,\"VolumeType\":\"gp3\",\"Encrypted\":true,\"DeleteOnTermination\":true}}]" \
     --metadata-options HttpTokens=required \
     --user-data "file://$USERDATA" \
     --tag-specifications "ResourceType=instance,Tags=[{Key=Name,Value=$NAME}]" \
