@@ -18,7 +18,7 @@ What it creates, all named `dokploy`:
 | Part | Detail |
 |---|---|
 | Server | Ubuntu 24.04, `m7i.xlarge` (4 vCPU, 16 GB RAM, Intel), 80 GB encrypted gp3 disk |
-| Firewall | 80 and 443 open to all, 3000 (dashboard) open to all until you close it, 22 (SSH) only from where you ran the script |
+| Firewall | 80 and 443 open to all, 3000 (dashboard) open to all until you close it, 22 (SSH) only from where you ran the script. For M4Avatar calls also 3478 UDP+TCP, 49152-49200 UDP and 50000-50099 UDP |
 | Fixed IP | an Elastic IP, so the address survives restarts |
 | Key pair | `dokploy-key.pem` in the folder you ran it from. Download it from CloudShell (Actions, Download file) and keep it safe |
 
@@ -40,7 +40,12 @@ NAME=dokploy-test TYPE=m7i.2xlarge DISK=120 REGION=ap-south-1 bash dokploy/launc
 | `DISK` | `80` | Disk in GB (at least 30) |
 | `SSH_CIDR` | your current address | Who may SSH in, e.g. `1.2.3.4/32` |
 | `OPEN_DASHBOARD` | `yes` | Open port 3000 to everyone |
+| `OPEN_M4AVATAR` | `yes` | Open the call ports [M4Avatar](https://github.com/DivineFlame/M4Avatar/blob/main/deploy/dokploy/README.md) needs; `no` for a plain Dokploy server |
 | `WAIT_MINUTES` | `15` | How long to wait for Dokploy to answer |
+
+## M4Avatar on this server
+
+Once Dokploy is ready, follow [M4Avatar's Dokploy steps](https://github.com/DivineFlame/M4Avatar/blob/main/deploy/dokploy/README.md). The call ports are already open.
 
 ## After launch
 

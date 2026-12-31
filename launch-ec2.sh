@@ -13,6 +13,7 @@ TYPE="${TYPE:-m7i.xlarge}"                       # 4 vCPU, 16 GB RAM (Intel, x86
 DISK="${DISK:-80}"                               # GB. Dokploy needs at least 30; images and builds fill it up.
 SSH_CIDR="${SSH_CIDR:-}"                         # who may SSH in; default: this machine's address only
 OPEN_DASHBOARD="${OPEN_DASHBOARD:-yes}"          # open port 3000 (the dashboard) to everyone until a domain is set
+OPEN_M4AVATAR="${OPEN_M4AVATAR:-yes}"            # open the call ports M4Avatar needs (relay and live video)
 WAIT_MINUTES="${WAIT_MINUTES:-15}"
 
 export AWS_REGION="$REGION" AWS_DEFAULT_REGION="$REGION"
@@ -57,14 +58,20 @@ else
   say "Firewall $SGNAME already exists ($SG)"
 fi
 [[ -n "$SSH_CIDR" ]] || SSH_CIDR="$(curl -fsS https://checkip.amazonaws.com | tr -d '[:space:]')/32"
-open_port() {   # port cidr; quiet when the rule is already there
-  aws ec2 authorize-security-group-ingress --group-id "$SG" --protocol tcp --port "$1" --cidr "$2" >/dev/null 2>&1 \
-    && echo "    port $1 open to $2" || echo "    port $1 already open to $2"
+open_port() {   # port cidr [protocol]; quiet when the rule is already there
+  aws ec2 authorize-security-group-ingress --group-id "$SG" --protocol "${3:-tcp}" --port "$1" --cidr "$2" >/dev/null 2>&1 \
+    && echo "    ${3:-tcp} $1 open to $2" || echo "    ${3:-tcp} $1 already open to $2"
 }
 open_port 22 "$SSH_CIDR"
 open_port 80 0.0.0.0/0
 open_port 443 0.0.0.0/0
 [[ "$OPEN_DASHBOARD" == yes ]] && open_port 3000 0.0.0.0/0
+if [[ "$OPEN_M4AVATAR" == yes ]]; then          # see M4Avatar's deploy/dokploy/README.md
+  open_port 3478 0.0.0.0/0 udp
+  open_port 3478 0.0.0.0/0 tcp
+  open_port 49152-49200 0.0.0.0/0 udp
+  open_port 50000-50099 0.0.0.0/0 udp
+fi
 
 # ---- 3. server ----------------------------------------------------------------------------------
 ID=$(aws ec2 describe-instances \
@@ -149,6 +156,8 @@ Next:
   - Once the domain works over HTTPS, close the open dashboard port:
       aws ec2 revoke-security-group-ingress --region $REGION --group-id $SG --protocol tcp --port 3000 --cidr 0.0.0.0/0
   - SSH:  ssh -i $KEY.pem ubuntu@$IP
+  - M4Avatar: follow https://github.com/DivineFlame/M4Avatar/blob/main/deploy/dokploy/README.md
+      (settings:  bash make-env.sh $SSLIP <your email> $IP)
 EOF
 else
   cat <<EOF
