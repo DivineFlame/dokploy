@@ -17,7 +17,7 @@ What it creates, all named `dokploy`:
 
 | Part | Detail |
 |---|---|
-| Server | Ubuntu 24.04, `m7i.xlarge` (4 vCPU, 16 GB RAM, Intel), 80 GB encrypted gp3 disk |
+| Server | Ubuntu 24.04, `m7i.large` (2 vCPU, 8 GB RAM, Intel), 40 GB encrypted gp3 disk, 2 GB swap. Made bigger later with `resize-ec2.sh` |
 | Firewall | 80 and 443 open to all, 3000 (dashboard) open to all until you close it, 22 (SSH) only from where you ran the script. For M4Avatar calls also 3478 UDP+TCP, 49152-49200 UDP and 50000-50099 UDP |
 | Fixed IP | an Elastic IP, so the address survives restarts |
 | Key pair | `dokploy-key.pem` in the folder you ran it from. Download it from CloudShell (Actions, Download file) and keep it safe |
@@ -36,8 +36,8 @@ NAME=dokploy-test TYPE=m7i.2xlarge DISK=120 REGION=ap-south-1 bash dokploy/launc
 |---|---|---|
 | `REGION` | `ap-south-1` (Mumbai) | AWS region |
 | `NAME` | `dokploy` | Name of every part; use a new name for a second server |
-| `TYPE` | `m7i.xlarge` | Server size. Checked against the region first; ARM types such as `m7g` get the ARM Ubuntu image. Dokploy needs at least 2 GB RAM. |
-| `DISK` | `80` | Disk in GB (at least 30) |
+| `TYPE` | `m7i.large` | Server size. Checked against the region first; ARM types such as `m7g` get the ARM Ubuntu image. Dokploy needs at least 2 GB RAM. |
+| `DISK` | `40` | Disk in GB (at least 30) |
 | `SSH_CIDR` | your current address | Who may SSH in, e.g. `1.2.3.4/32` |
 | `OPEN_DASHBOARD` | `yes` | Open port 3000 to everyone |
 | `OPEN_M4AVATAR` | `yes` | Open the call ports [M4Avatar](https://github.com/DivineFlame/M4Avatar/blob/main/deploy/dokploy/README.md) needs; `no` for a plain Dokploy server |
@@ -58,6 +58,20 @@ If Dokploy does not answer, read the install log:
 ```bash
 ssh -i dokploy-key.pem ubuntu@<ip> 'sudo tail -60 /var/log/cloud-init-output.log'
 ```
+
+## Make it bigger later
+
+The server can grow without losing anything: apps, data and the IP address stay.
+
+```bash
+TYPE=m7i.xlarge bash dokploy/resize-ec2.sh          # 4 vCPU, 16 GB RAM (restart of about 2 minutes)
+DISK=80 bash dokploy/resize-ec2.sh                  # 80 GB disk
+TYPE=m7i.xlarge DISK=80 bash dokploy/resize-ec2.sh  # both, one restart
+```
+
+It shows the change and asks first. Other Intel sizes: `m7i.2xlarge` (8 vCPU, 32 GB), `c7i.xlarge` (4 vCPU, 8 GB). A disk can only grow, and AWS allows one disk change about every 6 hours. Going back to a smaller server works the same way (`TYPE=m7i.large`).
+
+For M4Avatar on 2 vCPU, set `MAX_CALLS=1` in Dokploy's Environment: one live call uses about one CPU, and processing a video uses all of them.
 
 ## Remove
 

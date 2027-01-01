@@ -9,8 +9,8 @@ set -euo pipefail
 
 REGION="${REGION:-${AWS_REGION:-ap-south-1}}"   # Mumbai
 NAME="${NAME:-dokploy}"
-TYPE="${TYPE:-m7i.xlarge}"                       # 4 vCPU, 16 GB RAM (Intel, x86). Dokploy needs at least 2 GB.
-DISK="${DISK:-80}"                               # GB. Dokploy needs at least 30; images and builds fill it up.
+TYPE="${TYPE:-m7i.large}"                        # 2 vCPU, 8 GB RAM (Intel, x86). Grow later with resize-ec2.sh.
+DISK="${DISK:-40}"                               # GB. Dokploy needs at least 30. Grow later with resize-ec2.sh.
 SSH_CIDR="${SSH_CIDR:-}"                         # who may SSH in; default: this machine's address only
 OPEN_DASHBOARD="${OPEN_DASHBOARD:-yes}"          # open port 3000 (the dashboard) to everyone until a domain is set
 OPEN_M4AVATAR="${OPEN_M4AVATAR:-yes}"            # open the call ports M4Avatar needs (relay and live video)
