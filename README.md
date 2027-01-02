@@ -11,7 +11,7 @@ git clone https://github.com/DivineFlame/dokploy.git
 bash dokploy/launch-ec2.sh
 ```
 
-It takes about 5 minutes and ends with the Dokploy address, `http://<ip>:3000`. Open it straight away and create the admin account. The first person to open the page becomes the admin.
+It takes about 5 minutes and ends with the Dokploy address, `http://<ip>:3000`. Type it with `http://` and `:3000`: `https://` does not work on that port, and the address without `:3000` shows "404 page not found" until an app is deployed. Open it straight away and create the admin account. The first person to open the page becomes the admin.
 
 What it creates, all named `dokploy`:
 

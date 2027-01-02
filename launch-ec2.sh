@@ -149,6 +149,7 @@ if [[ "$ready" == yes ]]; then
   cat <<EOF
 
 Dokploy is ready:  http://$IP:3000
+  Use http:// (not https://) with :3000. A "404 page not found" on the plain address is normal until an app is deployed.
   Create the admin account now: the first person to open the page becomes the admin.
 
 Next:
